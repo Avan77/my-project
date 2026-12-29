@@ -20,6 +20,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #form label{display:grid;gap:4px;font-size:14px}
 #form input{font:16px system-ui,sans-serif;height:46px;box-sizing:border-box;width:100%;min-width:0;border:1px solid #ff9db666;border-radius:12px;padding:0 14px;background:#2c0119;color:#fff}
 #form div{display:flex;gap:10px;flex-wrap:wrap}#form #close{background:none;color:#ffe3e6}#say{margin:0;font-size:14px}
+/* клип YouTube стоит рядом с открыткой и ничего не закрывает; меньше 200×200 плеер делать нельзя */
+#clip{position:absolute;left:0;right:0;bottom:0;height:var(--ch);background:#2c0119;display:flex;justify-content:center}
+#clip[hidden]{display:none}#clip iframe,#clip div{width:min(100%,var(--cw));height:100%;border:0}
+body{--ch:206px;--cw:366px}
+body.clip canvas{height:calc(100% - var(--ch))}body.clip #bar{bottom:calc(var(--ch) + 14px)}body.clip #form{bottom:var(--ch);max-height:calc(100% - var(--ch));overflow:auto}
+@media (min-width:700px) and (min-height:760px){body{--ch:270px;--cw:480px}}
+@media (orientation:landscape) and (max-height:600px){body{--cw:300px}
+#clip{left:auto;top:0;width:var(--cw);height:100%}
+body.clip canvas{width:calc(100% - var(--cw));height:100%}body.clip #bar{right:var(--cw);bottom:14px}body.clip #form{right:var(--cw);bottom:0;max-height:100%}}
 :focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 </style></head><body>
@@ -27,6 +36,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <canvas id="c" role="img" aria-label="Поздравления на разных языках складываются в ёлку, цифры 2027 и сердце"></canvas>
 <div id="bar"><button id="snd" type="button" aria-pressed="false">Включить музыку</button>
 <button id="open" type="button" hidden>Вписать имя</button></div>
+<div id="clip" hidden></div>
 <audio id="mus" src="music.mp3" loop preload="auto"></audio>
 <form id="form" hidden autocomplete="off">
 <label>Кому<input id="to" maxlength="40" placeholder="Дорогая Айгуль!"></label>
@@ -40,6 +50,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 // ─── Здесь меняется текст открытки ───
 let TO = '', FROM = '';   // кому и от кого: берутся из ссылки, их вписывает кнопка на странице
 const LINK = '';          // адрес открытки; пусто: берётся адрес, по которому она открыта
+const CLIP = 'E8gmARGvPlI';   // клип на YouTube: Wham! «Last Christmas»; пусто или не загрузился: играет music.mp3
 const WISH = ['С Новым 2027 годом!', 'Жаңы 2027-жылыңыз менен!'];
 const THANKS = [['Спасибо, что были со мной','в этом году!'],['Бул жылы жанымда болгонуңуз','үчүн рахмат!']];
 const HOPE = [['Пусть 2027 год принесёт вам','здоровье, счастье и тепло!'],['Ден соолук, бакыт жана','жылуулук каалайм!']];
@@ -196,9 +207,25 @@ $('form').onsubmit = async e => { e.preventDefault(); edited();
   catch { $('link').focus(); $('link').select(); $('say').textContent = 'Выделил ссылку: скопируйте её вручную.'; } };
 // музыка включается кнопкой или первым касанием открытки
 let asked = false;
-async function music(on){ asked = true; const m = $('mus'); try { if (on) await m.play(); else m.pause(); } catch (e) { if (e.name==='NotAllowedError') asked = false; } $('snd').textContent = m.paused?'Включить музыку':'Выключить музыку'; $('snd').setAttribute('aria-pressed',String(!m.paused)); }
-$('snd').onclick = () => music($('mus').paused);
-let wasOn = false; document.addEventListener('visibilitychange', () => { if (document.hidden){ wasOn = !$('mus').paused; if (wasOn) music(false); } else if (wasOn) music(true); });
+const label = on => { $('snd').textContent = on?'Выключить музыку':'Включить музыку'; $('snd').setAttribute('aria-pressed',String(on)); };
+async function mp3(on){ const m = $('mus'); m.muted = false; try { if (on) await m.play(); else m.pause(); } catch (e) { if (e.name==='NotAllowedError') asked = false; } if (!clip) label(!m.paused); }
+let clip = null, clipBad = !CLIP, api = null;   // clip: открытый плеер
+const loadApi = () => api ||= new Promise((ok,no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); });
+function closeClip(){ clearTimeout(clip?.timer); try { clip?.player?.destroy(); } catch {} clip = null; $('clip').replaceChildren(); $('clip').hidden = true; document.body.classList.remove('clip'); label(false); }
+function openClip(){
+  const me = clip = {}, m = $('mus'), fail = () => { if (clip!==me) return; clipBad = true; closeClip(); mp3(true); };
+  // беззвучный запуск по касанию: иначе iPhone не даст включить запасную мелодию, если клип не загрузится
+  m.muted = true; m.play().then(() => { if (clip){ m.pause(); m.currentTime = 0; } }).catch(() => {});
+  $('clip').hidden = false; $('clip').append(document.createElement('div')); document.body.classList.add('clip'); label(true);
+  me.timer = setTimeout(fail,10000);
+  loadApi().then(() => { if (clip!==me) return;
+    me.player = new YT.Player($('clip').firstChild,{width:'100%',height:'100%',videoId:CLIP,playerVars:{autoplay:1,playsinline:1,rel:0,hl:'ru'},events:{
+      onReady(e){ clearTimeout(me.timer); e.target.playVideo(); }, onError:fail, onStateChange(e){ if (e.data===0) e.target.playVideo(); } }}); }).catch(fail); }
+function music(on){ asked = true; if (clip){ if (!on) closeClip(); } else if (on&&!clipBad) openClip(); else mp3(on); }
+if (CLIP) loadApi().catch(() => { clipBad = true; });
+$('snd').onclick = () => music(!clip&&$('mus').paused);
+let wasOn = false; document.addEventListener('visibilitychange', () => { if (clip){ try { if (document.hidden){ wasOn = clip.player.getPlayerState()===1; clip.player.pauseVideo(); } else if (wasOn) clip.player.playVideo(); } catch {} return; }
+  if (document.hidden){ wasOn = !$('mus').paused; if (wasOn) music(false); } else if (wasOn) music(true); });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({to:$('to').value,from:$('from').value,on:!$('form').hidden}));
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let last = 0, down = null, moved = 0, vel = 0, manual = false;
