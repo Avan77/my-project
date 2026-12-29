@@ -40,7 +40,6 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 // ─── Здесь меняется текст открытки ───
 let TO = '', FROM = '';   // кому и от кого: берутся из ссылки, их вписывает кнопка на странице
 const LINK = '';          // адрес открытки; пусто: берётся адрес, по которому она открыта
-const INTRO = ['Как программисты', 'поздравляют с Новым годом?'];
 const WISH = ['С Новым 2027 годом!', 'Жаңы 2027-жылыңыз менен!'];
 const THANKS = [['Спасибо, что были со мной','в этом году!'],['Бул жылы жанымда болгонуңуз','үчүн рахмат!']];
 const HOPE = [['Пусть 2027 год принесёт вам','здоровье, счастье и тепло!'],['Ден соолук, бакыт жана','жылуулук каалайм!']];
@@ -154,7 +153,7 @@ function draw(time){
   }
   const ta = time*.55+spin, tc = Math.cos(ta), tn = Math.sin(ta), bal = cl(inT*3-2);
   if (bal>0) for (const b of balls) list.push([D+b[0]*tn+b[2]*tc-.03, b[0]*tc-b[2]*tn, b[1]+.3, .15*(1+.18*Math.sin(time*3+b[3])), bal*cl(.8-(b[0]*tn+b[2]*tc)*.6), null, b[4]]);
-  const dim = Math.max(.9*cl((4-time)*1.6), .88*inC*(time>4?1:0));
+  const dim = .88*inC;
   list.sort((a,b) => b[0]-a[0]);
   for (const [z,x,y,s,al,w,b] of list){
     const m = F/z, X = W/2+x*m, Y = cy-y*m, px = s*m; const dx = (X-W/2)/(W*.55), dy = (Y-cy-8)/(H*.085); g.globalAlpha = al*(1-dim*Math.exp(-dx*dx*dx*dx-dy*dy));
@@ -167,8 +166,7 @@ function draw(time){
   // подписи
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const by = cy+S*1.5, U = Math.min(W/390,(H-bar)/650,1.7), num = cl(share('num')*2.5-1.5), hs = cl(share('heart')*2.5-1.5);
-  if (time<4.2){ const a = cl(time*2)*cl((3.8-time)*1.6); g.shadowColor = '#3a0220'; g.shadowBlur = 18*dpr; INTRO.forEach((s,i) => text(s,W/2,cy+(i-.5)*32*U,24*U+'',a,'500 $px system-ui,sans-serif')); g.shadowBlur = 0; }
-  const cap = (time<4.2?0:1)*(1-cl((share('num')+share('heart'))*2.5));
+  const cap = (time<3.8?0:1)*(1-cl((share('num')+share('heart'))*2.5));
   if (cap>0){ const T = 1.9, i = Math.floor(time/T), f = time/T-i, a = cap*cl(f*6)*cl((1-f)*6), [s,l] = L[(i-2+L.length*9)%L.length];
     const Y = mix(by,cy,inC), z = mix(28,40,inC)*U; g.font = IT.replace('$',z); const fit = Math.min(1,W*.88/g.measureText(s).width);
     if (inC>0){ g.globalAlpha = inC*a*.75; g.drawImage(glow,W/2-W*.6,Y-90*U,W*1.2,180*U); g.shadowColor = '#7a0a3c'; g.shadowBlur = 16*dpr*inC; }
