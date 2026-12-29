@@ -196,7 +196,7 @@ $('form').onsubmit = async e => { e.preventDefault(); edited();
   catch { $('link').focus(); $('link').select(); $('say').textContent = 'Выделил ссылку: скопируйте её вручную.'; } };
 // музыка включается кнопкой или первым касанием открытки
 let asked = false;
-async function music(on){ asked = true; const m = $('mus'); try { if (on) await m.play(); else m.pause(); } catch {} $('snd').textContent = m.paused?'Включить музыку':'Выключить музыку'; $('snd').setAttribute('aria-pressed',String(!m.paused)); }
+async function music(on){ asked = true; const m = $('mus'); try { if (on) await m.play(); else m.pause(); } catch (e) { if (e.name==='NotAllowedError') asked = false; } $('snd').textContent = m.paused?'Включить музыку':'Выключить музыку'; $('snd').setAttribute('aria-pressed',String(!m.paused)); }
 $('snd').onclick = () => music($('mus').paused);
 let wasOn = false; document.addEventListener('visibilitychange', () => { if (document.hidden){ wasOn = !$('mus').paused; if (wasOn) music(false); } else if (wasOn) music(true); });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({to:$('to').value,from:$('from').value,on:!$('form').hidden}));
@@ -206,7 +206,7 @@ function loop(n){ if (manual) return; const dt = Math.min(.05,(n-last)/1000||0);
 cv.addEventListener('pointerdown', e => { down = e.clientX; moved = 0; vel = 0; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if (down===null) return; const d = e.clientX-down; down = e.clientX; moved += Math.abs(d); vel = -d*.008; spin += vel; if (still) draw(T); });
 cv.addEventListener('pointercancel', () => down = null);
-cv.addEventListener('pointerup', () => { down = null; if (!asked){ music(true); return; } if (moved>8) return;
+cv.addEventListener('pointerup', () => { down = null; if (moved>8) return; if (!asked){ music(true); return; }
   const [i,,t] = scene(T); if (still) T = T<20?starts[5]+3:T<starts[6]?starts[7]+3:T<starts[7]+7?starts[7]+9:starts[1]+3; else if (SC[i][0]===SC[i][1]) T += starts[i+1]-t; if (still) draw(T); });
 function start(){ sprites(); build(); size(); new ResizeObserver(() => { size(); if (still||manual) draw(T); }).observe(cv);
   window.card = {draw, bar(n){ bar = n; size(); }, stop(){ manual = true; }, END, starts};
