@@ -20,15 +20,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #form label{display:grid;gap:4px;font-size:14px}
 #form input{font:16px system-ui,sans-serif;height:46px;box-sizing:border-box;width:100%;min-width:0;border:1px solid #ff9db666;border-radius:12px;padding:0 14px;background:#2c0119;color:#fff}
 #form div{display:flex;gap:10px;flex-wrap:wrap}#form #close{background:none;color:#ffe3e6}#say{margin:0;font-size:14px}
-/* клип YouTube стоит рядом с открыткой и ничего не закрывает; меньше 200×200 плеер делать нельзя */
-#clip{position:absolute;left:0;right:0;bottom:0;height:var(--ch);background:#2c0119;display:flex;justify-content:center}
-#clip[hidden]{display:none}#clip iframe,#clip div{width:min(100%,var(--cw));height:100%;border:0}
-body{--ch:206px;--cw:366px}
-body.clip canvas{height:calc(100% - var(--ch))}body.clip #bar{bottom:calc(var(--ch) + 14px)}body.clip #form{bottom:var(--ch);max-height:calc(100% - var(--ch));overflow:auto}
-@media (min-width:700px) and (min-height:760px){body{--ch:270px;--cw:480px}}
-@media (orientation:landscape) and (max-height:600px){body{--cw:300px}
-#clip{left:auto;top:0;width:var(--cw);height:100%}
-body.clip canvas{width:calc(100% - var(--cw));height:100%}body.clip #bar{right:var(--cw);bottom:14px}body.clip #form{right:var(--cw);bottom:0;max-height:100%}}
 :focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 </style></head><body>
@@ -36,11 +27,11 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <canvas id="c" role="img" aria-label="Поздравления на разных языках складываются в ёлку, цифры 2027 и сердце"></canvas>
 <div id="bar"><button id="snd" type="button" aria-pressed="false">Включить музыку</button>
 <button id="open" type="button" hidden>Вписать имя</button></div>
-<div id="clip" hidden></div>
 <audio id="mus" src="music.mp3" loop preload="auto"></audio>
 <form id="form" hidden autocomplete="off">
 <label>Кому<input id="to" maxlength="40" placeholder="Дорогая Айгуль!"></label>
 <label>От кого (можно оставить пустым)<input id="from" maxlength="40" placeholder="Ваша семья"></label>
+<label>Личный текст в конце (можно оставить пустым)<input id="note" maxlength="160" placeholder="Вместо общего спасибо и пожелания"></label>
 <label>Ссылка с этим именем<input id="link" readonly></label>
 <p id="say" role="status">Имя появится над цифрами 2027.</p>
 <div><button id="copy">Скопировать ссылку</button><button id="close" type="button">Закрыть</button></div>
@@ -48,9 +39,8 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <script>
 {
 // ─── Здесь меняется текст открытки ───
-let TO = '', FROM = '';   // кому и от кого: берутся из ссылки, их вписывает кнопка на странице
+let TO = '', FROM = '', NOTE = '';   // кому, от кого и личный текст: берутся из ссылки, их вписывает кнопка на странице
 const LINK = '';          // адрес открытки; пусто: берётся адрес, по которому она открыта
-const CLIP = 'E8gmARGvPlI';   // клип на YouTube: Wham! «Last Christmas»; пусто или не загрузился: играет music.mp3
 const WISH = ['С Новым 2027 годом!', 'Жаңы 2027-жылыңыз менен!'];
 const THANKS = [['Спасибо, что были со мной','в этом году!'],['Бул жылы жанымда болгонуңуз','үчүн рахмат!']];
 const HOPE = [['Пусть 2027 год принесёт вам','здоровье, счастье и тепло!'],['Ден соолук, бакыт жана','жылуулук каалайм!']];
@@ -145,6 +135,11 @@ function place(w,k,t,o){
 }
 const A = [0,0,0,0,0], B = [0,0,0,0,0];
 function text(s,x,y,px,al,f,col){ if (al<=0) return; g.globalAlpha = al; g.font = f.replace('$',px); g.fillStyle = col||'#fff6f2'; g.fillText(s,x,y); }
+// личный текст: каждое предложение с новой строки, шрифт уменьшается, пока всё не поместится
+function note(y,room,z,al){ let ls; for (;;z *= .94){ g.font = IT.replace('$',z); ls = [];
+    for (const p of NOTE.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g)){ let l = ''; for (const w of p.trim().replace(/(?<=^|\s)(\S{1,2})\s+/g,'$1\u00a0').split(/[ \t]+/)){ const n = l?l+' '+w:w; if (l&&g.measureText(n).width>W*.88){ ls.push(l); l = w; } else l = n; } ls.push(l); }
+    if (z<9||(ls.length-.5)*z*1.12<=room&&ls.every(l => g.measureText(l).width<=W*.9)) break; }
+  ls.forEach((l,i) => text(l,W/2,y+i*z*1.12,z,al,IT,i?'#fff6f2':'#ffdf9e')); }
 const IT = `italic 600 $px ${FONT}`, SM = '400 $px system-ui,sans-serif';
 function star(x,y,r,sx,al){
   g.globalAlpha = al*.9; g.drawImage(gold,x-r*3.4,y-r*3.4,r*6.8,r*6.8);
@@ -186,46 +181,31 @@ function draw(time){
     if (TO) text(TO,W/2,Math.max(24*U,cy-S*(tall?1.86:hs>0?1.62:1.3)),fit(TO,34*U),Math.max(num,hs),IT,'#ffdf9e');
     WISH.forEach((s,i) => text(s,W/2,y+i*31*U,(i?24:29)*U,num,IT,i?'#ffdf9e':'#fff6f2')); if (FROM) text(FROM,W/2,y+68*U,fit(FROM,22*U),num,IT,'#ffd3dc');
     if (hs>0){ const u = si===7?k*SC[7][2]:si>7?99:0, y0 = tall?by-32*U:cy+S*1.38;   // сначала спасибо, потом пожелание
-      [[THANKS,cl((6.6-u)*1.6)],[HOPE,cl((u-7.1)*1.6)]].forEach(([p,a]) => { let y = y0;
+      if (NOTE) note(y0,(tall?122:64)*U-(FROM?14*U:0),28*U,hs); else [[THANKS,cl((6.6-u)*1.6)],[HOPE,cl((u-7.1)*1.6)]].forEach(([p,a]) => { let y = y0;
         p.forEach((ls,i) => (tall?ls:[ls.join(' ')]).forEach(s => { const z = (i?22:28)*U; text(s,W/2,y,fit(s,z),hs*a,IT,i?'#ffdf9e':'#fff6f2'); y += z*1.12; })); });
       if (FROM) text(FROM,W/2,y0+(tall?122:64)*U,fit(FROM,22*U),hs,IT,'#ffd3dc'); } }
   g.globalAlpha = 1;
 }
-// имя хранится в самой ссылке: #n-<буквы имени в hex>
+// имя хранится в самой ссылке: #n-<hex от UTF-8 строк «кому\nот кого\nличный текст»>, третьей строки может не быть
 const $ = i => document.getElementById(i), hex = s => [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2,'0')).join('');
-const code = () => TO||FROM ? '#n-'+hex(TO+'\n'+FROM) : '';
+const code = () => TO||FROM||NOTE ? '#n-'+hex(TO+'\n'+FROM+(NOTE?'\n'+NOTE:'')) : '';
 function readHash(){ const m = /^#n-((?:[0-9a-f]{2})+)$/.exec(location.hash);
-  if (m) [TO,FROM=''] = new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(x => parseInt(x,16)))).split('\n').map(x => x.slice(0,40));
+  if (m){ const [a,b='',...c] = new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(x => parseInt(x,16)))).split('\n'); TO = a.slice(0,40); FROM = b.slice(0,40); NOTE = c.join(' ').trim().slice(0,160); }
   $('open').hidden = !!m||!$('form').hidden; }
 readHash(); addEventListener('hashchange', readHash);
-function edited(){ TO = $('to').value.trim(); FROM = $('from').value.trim(); $('link').value = (LINK||location.href.split('#')[0])+code(); T = starts[5]+1; if (still) draw(T); }
+function edited(){ TO = $('to').value.trim(); FROM = $('from').value.trim(); NOTE = $('note').value.trim(); $('link').value = (LINK||location.href.split('#')[0])+code(); T = starts[5]+1; if (still) draw(T); }
 function show(on){ $('form').hidden = !on; $('open').hidden = on; if (on){ edited(); $('to').focus(); } }
 $('open').onclick = () => show(true); $('close').onclick = () => show(false);
 for (const i of ['to','from']) $(i).oninput = () => { edited(); $('say').textContent = 'Имя появится над цифрами 2027.'; };
 $('form').onsubmit = async e => { e.preventDefault(); edited();
   try { await navigator.clipboard.writeText($('link').value); $('say').textContent = 'Ссылка скопирована. Вставьте её в сообщение.'; }
   catch { $('link').focus(); $('link').select(); $('say').textContent = 'Выделил ссылку: скопируйте её вручную.'; } };
+$('note').oninput = () => { edited(); T = starts[7]+1; $('say').textContent = 'Личный текст появится под сердцем.'; };
 // музыка включается кнопкой или первым касанием открытки
 let asked = false;
-const label = on => { $('snd').textContent = on?'Выключить музыку':'Включить музыку'; $('snd').setAttribute('aria-pressed',String(on)); };
-async function mp3(on){ const m = $('mus'); m.muted = false; try { if (on) await m.play(); else m.pause(); } catch (e) { if (e.name==='NotAllowedError') asked = false; } if (!clip) label(!m.paused); }
-let clip = null, clipBad = !CLIP, api = null;   // clip: открытый плеер
-const loadApi = () => api ||= new Promise((ok,no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); });
-function closeClip(){ clearTimeout(clip?.timer); try { clip?.player?.destroy(); } catch {} clip = null; $('clip').replaceChildren(); $('clip').hidden = true; document.body.classList.remove('clip'); label(false); }
-function openClip(){
-  const me = clip = {}, m = $('mus'), fail = () => { if (clip!==me) return; clipBad = true; closeClip(); mp3(true); };
-  // беззвучный запуск по касанию: иначе iPhone не даст включить запасную мелодию, если клип не загрузится
-  m.muted = true; m.play().then(() => { if (clip){ m.pause(); m.currentTime = 0; } }).catch(() => {});
-  $('clip').hidden = false; $('clip').append(document.createElement('div')); document.body.classList.add('clip'); label(true);
-  me.timer = setTimeout(fail,10000);
-  loadApi().then(() => { if (clip!==me) return;
-    me.player = new YT.Player($('clip').firstChild,{width:'100%',height:'100%',videoId:CLIP,playerVars:{autoplay:1,playsinline:1,rel:0,hl:'ru'},events:{
-      onReady(e){ clearTimeout(me.timer); e.target.playVideo(); }, onError:fail, onStateChange(e){ if (e.data===0) e.target.playVideo(); } }}); }).catch(fail); }
-function music(on){ asked = true; if (clip){ if (!on) closeClip(); } else if (on&&!clipBad) openClip(); else mp3(on); }
-if (CLIP) loadApi().catch(() => { clipBad = true; });
-$('snd').onclick = () => music(!clip&&$('mus').paused);
-let wasOn = false; document.addEventListener('visibilitychange', () => { if (clip){ try { if (document.hidden){ wasOn = clip.player.getPlayerState()===1; clip.player.pauseVideo(); } else if (wasOn) clip.player.playVideo(); } catch {} return; }
-  if (document.hidden){ wasOn = !$('mus').paused; if (wasOn) music(false); } else if (wasOn) music(true); });
+async function music(on){ asked = true; const m = $('mus'); try { if (on) await m.play(); else m.pause(); } catch (e) { if (e.name==='NotAllowedError') asked = false; } $('snd').textContent = m.paused?'Включить музыку':'Выключить музыку'; $('snd').setAttribute('aria-pressed',String(!m.paused)); }
+$('snd').onclick = () => music($('mus').paused);
+let wasOn = false; document.addEventListener('visibilitychange', () => { if (document.hidden){ wasOn = !$('mus').paused; if (wasOn) music(false); } else if (wasOn) music(true); });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({to:$('to').value,from:$('from').value,on:!$('form').hidden}));
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let last = 0, down = null, moved = 0, vel = 0, manual = false;
