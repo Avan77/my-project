@@ -41,6 +41,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <form id="form" hidden autocomplete="off">
 <label>Кому<input id="to" maxlength="40" placeholder="Дорогая Айгуль!"></label>
 <label>От кого (можно оставить пустым)<input id="from" maxlength="40" placeholder="Ваша семья"></label>
+<label>Личный текст в конце (можно оставить пустым)<input id="note" maxlength="160" placeholder="Вместо общего спасибо и пожелания"></label>
 <label>Ссылка с этим именем<input id="link" readonly></label>
 <p id="say" role="status">Имя появится над цифрами 2027.</p>
 <div><button id="copy">Скопировать ссылку</button><button id="close" type="button">Закрыть</button></div>
@@ -48,7 +49,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <script>
 {
 // ─── Здесь меняется текст открытки ───
-let TO = '', FROM = '';   // кому и от кого: берутся из ссылки, их вписывает кнопка на странице
+let TO = '', FROM = '', NOTE = '';   // кому, от кого и личный текст: берутся из ссылки, их вписывает кнопка на странице
 const LINK = '';          // адрес открытки; пусто: берётся адрес, по которому она открыта
 const CLIP = 'E8gmARGvPlI';   // клип на YouTube: Wham! «Last Christmas»; пусто или не загрузился: играет music.mp3
 const WISH = ['С Новым 2027 годом!', 'Жаңы 2027-жылыңыз менен!'];
@@ -145,6 +146,11 @@ function place(w,k,t,o){
 }
 const A = [0,0,0,0,0], B = [0,0,0,0,0];
 function text(s,x,y,px,al,f,col){ if (al<=0) return; g.globalAlpha = al; g.font = f.replace('$',px); g.fillStyle = col||'#fff6f2'; g.fillText(s,x,y); }
+// личный текст: каждое предложение с новой строки, шрифт уменьшается, пока всё не поместится
+function note(y,room,z,al){ let ls; for (;;z *= .94){ g.font = IT.replace('$',z); ls = [];
+    for (const p of NOTE.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g)){ let l = ''; for (const w of p.trim().replace(/(?<=^|\s)(\S{1,2})\s+/g,'$1\u00a0').split(/[ \t]+/)){ const n = l?l+' '+w:w; if (l&&g.measureText(n).width>W*.88){ ls.push(l); l = w; } else l = n; } ls.push(l); }
+    if (z<9||(ls.length-.5)*z*1.12<=room&&ls.every(l => g.measureText(l).width<=W*.9)) break; }
+  ls.forEach((l,i) => text(l,W/2,y+i*z*1.12,z,al,IT,i?'#fff6f2':'#ffdf9e')); }
 const IT = `italic 600 $px ${FONT}`, SM = '400 $px system-ui,sans-serif';
 function star(x,y,r,sx,al){
   g.globalAlpha = al*.9; g.drawImage(gold,x-r*3.4,y-r*3.4,r*6.8,r*6.8);
@@ -186,25 +192,26 @@ function draw(time){
     if (TO) text(TO,W/2,Math.max(24*U,cy-S*(tall?1.86:hs>0?1.62:1.3)),fit(TO,34*U),Math.max(num,hs),IT,'#ffdf9e');
     WISH.forEach((s,i) => text(s,W/2,y+i*31*U,(i?24:29)*U,num,IT,i?'#ffdf9e':'#fff6f2')); if (FROM) text(FROM,W/2,y+68*U,fit(FROM,22*U),num,IT,'#ffd3dc');
     if (hs>0){ const u = si===7?k*SC[7][2]:si>7?99:0, y0 = tall?by-32*U:cy+S*1.38;   // сначала спасибо, потом пожелание
-      [[THANKS,cl((6.6-u)*1.6)],[HOPE,cl((u-7.1)*1.6)]].forEach(([p,a]) => { let y = y0;
+      if (NOTE) note(y0,(tall?122:64)*U-(FROM?14*U:0),28*U,hs); else [[THANKS,cl((6.6-u)*1.6)],[HOPE,cl((u-7.1)*1.6)]].forEach(([p,a]) => { let y = y0;
         p.forEach((ls,i) => (tall?ls:[ls.join(' ')]).forEach(s => { const z = (i?22:28)*U; text(s,W/2,y,fit(s,z),hs*a,IT,i?'#ffdf9e':'#fff6f2'); y += z*1.12; })); });
       if (FROM) text(FROM,W/2,y0+(tall?122:64)*U,fit(FROM,22*U),hs,IT,'#ffd3dc'); } }
   g.globalAlpha = 1;
 }
-// имя хранится в самой ссылке: #n-<буквы имени в hex>
+// имя хранится в самой ссылке: #n-<hex от UTF-8 строк «кому\nот кого\nличный текст»>, третьей строки может не быть
 const $ = i => document.getElementById(i), hex = s => [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2,'0')).join('');
-const code = () => TO||FROM ? '#n-'+hex(TO+'\n'+FROM) : '';
+const code = () => TO||FROM||NOTE ? '#n-'+hex(TO+'\n'+FROM+(NOTE?'\n'+NOTE:'')) : '';
 function readHash(){ const m = /^#n-((?:[0-9a-f]{2})+)$/.exec(location.hash);
-  if (m) [TO,FROM=''] = new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(x => parseInt(x,16)))).split('\n').map(x => x.slice(0,40));
+  if (m){ const [a,b='',...c] = new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(x => parseInt(x,16)))).split('\n'); TO = a.slice(0,40); FROM = b.slice(0,40); NOTE = c.join(' ').trim().slice(0,160); }
   $('open').hidden = !!m||!$('form').hidden; }
 readHash(); addEventListener('hashchange', readHash);
-function edited(){ TO = $('to').value.trim(); FROM = $('from').value.trim(); $('link').value = (LINK||location.href.split('#')[0])+code(); T = starts[5]+1; if (still) draw(T); }
+function edited(){ TO = $('to').value.trim(); FROM = $('from').value.trim(); NOTE = $('note').value.trim(); $('link').value = (LINK||location.href.split('#')[0])+code(); T = starts[5]+1; if (still) draw(T); }
 function show(on){ $('form').hidden = !on; $('open').hidden = on; if (on){ edited(); $('to').focus(); } }
 $('open').onclick = () => show(true); $('close').onclick = () => show(false);
 for (const i of ['to','from']) $(i).oninput = () => { edited(); $('say').textContent = 'Имя появится над цифрами 2027.'; };
 $('form').onsubmit = async e => { e.preventDefault(); edited();
   try { await navigator.clipboard.writeText($('link').value); $('say').textContent = 'Ссылка скопирована. Вставьте её в сообщение.'; }
   catch { $('link').focus(); $('link').select(); $('say').textContent = 'Выделил ссылку: скопируйте её вручную.'; } };
+$('note').oninput = () => { edited(); T = starts[7]+1; $('say').textContent = 'Личный текст появится под сердцем.'; };
 // музыка включается кнопкой или первым касанием открытки
 let asked = false;
 const label = on => { $('snd').textContent = on?'Выключить музыку':'Включить музыку'; $('snd').setAttribute('aria-pressed',String(on)); };
